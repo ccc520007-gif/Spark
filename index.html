@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 小说转剧本工具</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f4ef;
+      --panel: #ffffff;
+      --ink: #1f2933;
+      --muted: #667085;
+      --line: #ddd6cc;
+      --accent: #2f7d6d;
+      --accent-dark: #25675a;
+      --soft: #e8f3f0;
+      --code: #17202a;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+
+    header {
+      padding: 22px 28px 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.78);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) 210px minmax(280px, 1fr);
+      gap: 16px;
+      padding: 18px;
+      min-height: calc(100vh - 91px);
+    }
+
+    section,
+    aside {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfaf8;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 0;
+    }
+
+    .badge {
+      flex: 0 0 auto;
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--accent-dark);
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    textarea,
+    pre {
+      width: 100%;
+      flex: 1;
+      margin: 0;
+      border: 0;
+      outline: 0;
+      resize: none;
+      padding: 16px;
+      font-size: 14px;
+      line-height: 1.72;
+      overflow: auto;
+    }
+
+    textarea {
+      color: var(--ink);
+      background: #fff;
+      font-family: inherit;
+    }
+
+    pre {
+      color: #f4f7fb;
+      background: var(--code);
+      font-family: Consolas, "Courier New", monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    aside {
+      padding: 16px;
+      gap: 14px;
+    }
+
+    .control-group {
+      display: grid;
+      gap: 7px;
+    }
+
+    label {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      padding: 10px;
+      font-size: 14px;
+      outline: 0;
+    }
+
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: white;
+      padding: 13px 14px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--accent-dark);
+    }
+
+    .secondary {
+      background: #eef1f4;
+      color: var(--ink);
+    }
+
+    .secondary:hover {
+      background: #e2e7eb;
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .status {
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px;
+      background: #fbfaf8;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 980px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        order: -1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AI 小说转剧本工具</h1>
+    <p class="subtitle">输入 3 个章节以上的小说文本，一键生成结构化 YAML 剧本初稿。</p>
+  </header>
+
+  <main>
+    <section>
+      <div class="panel-title">
+        <h2>小说输入</h2>
+        <span class="badge">3 章示例</span>
+      </div>
+      <textarea id="novelInput" spellcheck="false"></textarea>
+    </section>
+
+    <aside>
+      <div class="control-group">
+        <label for="scriptType">剧本类型</label>
+        <select id="scriptType">
+          <option>短剧</option>
+          <option>电影</option>
+          <option>广播剧</option>
+          <option>动画分镜</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="styleType">叙事风格</label>
+        <select id="styleType">
+          <option>都市悬疑</option>
+          <option>现实情感</option>
+          <option>古风权谋</option>
+          <option>轻喜剧</option>
+        </select>
+      </div>
+
+      <button id="generateBtn">生成剧本 YAML</button>
+      <button class="secondary" id="clearBtn">清空输出</button>
+
+      <div class="status" id="statusBox">等待生成。当前版本用于比赛原型演示，点击后会输出标准 YAML 样例。</div>
+      <p class="hint">后续接入大模型 API 后，这个按钮就可以把左侧小说实时转换为右侧 YAML。</p>
+    </aside>
+
+    <section>
+      <div class="panel-title">
+        <h2>YAML 剧本输出</h2>
+        <span class="badge">可复制</span>
+      </div>
+      <pre id="yamlOutput">点击“生成剧本 YAML”后，这里会显示结构化剧本。</pre>
+    </section>
+  </main>
+
+  <script>
+    const sampleNovel = `第一章：雨夜来信
+
+晚上十点，海城的雨还没有停。
+
+林夏坐在旧书店二楼的窗边，听着雨水敲打玻璃。她刚关掉店里的灯，门口的风铃却忽然响了一声。
+
+一封没有署名的牛皮纸信封被塞进了门缝。
+
+林夏皱了皱眉。自从父亲三年前失踪后，这家书店就很少有人在夜里拜访。她走下楼，捡起信封，发现上面只写着一句话：
+
+“如果你想知道林远山去了哪里，明晚九点，到南桥码头。”
+
+林远山是她父亲的名字。
+
+林夏的手指微微发抖。她拆开信封，里面只有一张旧照片。照片里，父亲站在一艘货船前，身边还有一个穿黑色风衣的男人。男人的脸被雨水模糊了，但胸口别着一枚银色徽章。
+
+就在这时，书店外传来脚步声。
+
+林夏抬头，看见一个年轻男人站在玻璃门外。他撑着一把黑伞，身形高瘦，眼神冷静。
+
+“你是谁？”林夏隔着门问。
+
+男人收起伞，露出一张陌生却疲惫的脸。
+
+“周野。”他说，“你父亲的案子，我也在查。”
+
+第二章：码头旧影
+
+第二天晚上八点五十分，林夏提前来到南桥码头。
+
+雨后的码头弥漫着潮湿的铁锈味。远处的货船缓慢鸣笛，水面反射着破碎的灯光。林夏把那张旧照片攥在手里，心跳越来越快。
+
+周野已经等在那里。他靠在一根废弃的路灯旁，手里拿着一个小型录音笔。
+
+“你怎么知道我会来？”林夏问。
+
+“因为那封信不是只寄给了你。”周野说。
+
+他拿出另一封一模一样的牛皮纸信封。林夏愣住了。
+
+周野告诉她，三年前，他的哥哥周沉也在同一晚失踪。警方记录显示，林远山和周沉最后一次出现的地点，都是南桥码头。
+
+“他们不是意外失踪。”周野压低声音，“他们在调查同一件事。”
+
+林夏追问：“什么事？”
+
+周野刚要回答，码头仓库里突然传来金属碰撞声。两人同时转头，看见仓库门缝里闪过一道手电光。
+
+林夏想靠近，周野却伸手拦住她。
+
+“别冲动。”他说，“有人比我们先到了。”
+
+第三章：银色徽章
+
+仓库里堆满了废弃木箱和生锈铁链。
+
+林夏和周野躲在一排货架后，看见一个戴鸭舌帽的男人正在翻找什么。他动作很急，像是在寻找某件遗失多年的东西。
+
+林夏注意到，男人外套内侧露出了一枚银色徽章。
+
+那正是照片里黑衣男人胸口的徽章。
+
+她忍不住向前一步，脚下却踩断了一根木条。清脆的断裂声在仓库里响起。
+
+男人猛地回头。
+
+“谁在那里？”他厉声问。
+
+周野拉住林夏，低声说：“跑。”
+
+两人冲出仓库，身后的脚步声紧追不舍。码头的雾越来越浓，林夏几乎看不清前方。就在她快要摔倒时，周野抓住她的手，把她拉进一条狭窄的维修通道。
+
+他们屏住呼吸，听见男人的脚步声从通道外经过。
+
+几分钟后，周野打开录音笔。刚才仓库里的声音被完整录了下来，其中夹杂着男人的一句低语：
+
+“林远山留下的账本，绝不能被找到。”
+
+林夏看着周野，脸色苍白。
+
+“账本？”她问。
+
+周野点头。
+
+“看来你父亲的失踪，和一笔不能见光的交易有关。”`;
+
+    const sampleYaml = `schema_version: "1.0"
+project:
+  title: "雨夜来信"
+  source_type: "novel"
+  target_format: "screenplay"
+  genre: ["都市", "悬疑"]
+  logline: "书店老板林夏收到神秘来信，与调查哥哥失踪案的周野联手，追查三年前南桥码头失踪事件背后的秘密交易。"
+
+characters:
+  - id: "char_linxia"
+    name: "林夏"
+    role: "protagonist"
+    description: "旧书店老板，父亲林远山三年前失踪。性格谨慎但执着，渴望查明真相。"
+    goal: "找到父亲失踪的真相。"
+  - id: "char_zhouye"
+    name: "周野"
+    role: "supporting_lead"
+    description: "年轻调查者，哥哥周沉三年前失踪。冷静、警觉，掌握部分线索。"
+    goal: "查清哥哥周沉失踪的原因。"
+  - id: "char_mysterious_man"
+    name: "戴鸭舌帽的男人"
+    role: "antagonist"
+    description: "佩戴银色徽章，在码头仓库寻找账本，疑似与三年前失踪案有关。"
+    goal: "阻止林远山留下的账本被找到。"
+
+locations:
+  - id: "loc_bookstore"
+    name: "旧书店"
+    type: "interior"
+    description: "林夏经营的旧书店，二楼靠窗，夜晚安静压抑。"
+  - id: "loc_south_bridge_dock"
+    name: "南桥码头"
+    type: "exterior"
+    description: "潮湿、空旷、带有铁锈味的旧码头，是三年前失踪事件的关键地点。"
+  - id: "loc_warehouse"
+    name: "码头仓库"
+    type: "interior"
+    description: "堆满废弃木箱和铁链的仓库，隐藏着与账本有关的线索。"
+
+script:
+  acts:
+    - act_id: "act_1"
+      title: "神秘来信"
+      purpose: "引出林夏父亲失踪案和南桥码头线索。"
+      scenes:
+        - scene_id: "scene_1_1"
+          source_chapter: "第一章：雨夜来信"
+          location_id: "loc_bookstore"
+          time: "夜晚"
+          characters: ["char_linxia"]
+          summary: "林夏在雨夜收到一封匿名来信，信中提到她失踪三年的父亲林远山。"
+          beats:
+            - "林夏准备关店。"
+            - "匿名信被塞进门缝。"
+            - "林夏发现信中提到父亲。"
+          screenplay:
+            - type: "action"
+              content: "雨水敲打着旧书店二楼的玻璃。林夏关掉最后一盏灯。"
+            - type: "sound"
+              content: "门口风铃忽然响了一声。"
+            - type: "prop"
+              content: "信封上写着：如果你想知道林远山去了哪里，明晚九点，到南桥码头。"
+        - scene_id: "scene_1_2"
+          source_chapter: "第一章：雨夜来信"
+          location_id: "loc_bookstore"
+          time: "夜晚"
+          characters: ["char_linxia", "char_zhouye"]
+          summary: "周野出现在书店门外，表示自己也在调查林远山的案子。"
+          screenplay:
+            - type: "dialogue"
+              speaker_id: "char_linxia"
+              content: "你是谁？"
+            - type: "dialogue"
+              speaker_id: "char_zhouye"
+              content: "周野。你父亲的案子，我也在查。"
+    - act_id: "act_2"
+      title: "码头旧影"
+      purpose: "让林夏和周野建立合作关系，并发现失踪案存在共同线索。"
+      scenes:
+        - scene_id: "scene_2_1"
+          source_chapter: "第二章：码头旧影"
+          location_id: "loc_south_bridge_dock"
+          time: "夜晚"
+          characters: ["char_linxia", "char_zhouye"]
+          summary: "林夏来到南桥码头，发现周野也收到了一封相同的匿名信。"
+          screenplay:
+            - type: "action"
+              content: "雨后的南桥码头空旷潮湿，远处货船缓慢鸣笛。"
+            - type: "dialogue"
+              speaker_id: "char_linxia"
+              content: "你怎么知道我会来？"
+            - type: "dialogue"
+              speaker_id: "char_zhouye"
+              content: "因为那封信不是只寄给了你。"
+    - act_id: "act_3"
+      title: "银色徽章"
+      purpose: "揭示银色徽章和账本线索，将故事推进到秘密交易。"
+      scenes:
+        - scene_id: "scene_3_1"
+          source_chapter: "第三章：银色徽章"
+          location_id: "loc_warehouse"
+          time: "夜晚"
+          characters: ["char_linxia", "char_zhouye", "char_mysterious_man"]
+          summary: "林夏和周野潜入仓库，发现戴鸭舌帽的男人身上有照片中的银色徽章。"
+          screenplay:
+            - type: "action"
+              content: "仓库里堆满废弃木箱和生锈铁链。林夏和周野躲在货架后。"
+            - type: "prop"
+              content: "男人外套内侧露出一枚银色徽章。"
+            - type: "dialogue"
+              speaker_id: "char_mysterious_man"
+              content: "谁在那里？"
+        - scene_id: "scene_3_2"
+          source_chapter: "第三章：银色徽章"
+          location_id: "loc_south_bridge_dock"
+          time: "夜晚"
+          characters: ["char_linxia", "char_zhouye"]
+          summary: "两人逃离仓库，通过录音笔得到关于账本的重要线索。"
+          screenplay:
+            - type: "dialogue"
+              speaker_id: "char_zhouye"
+              content: "跑。"
+            - type: "prop"
+              content: "录音笔传出低语：林远山留下的账本，绝不能被找到。"
+            - type: "dialogue"
+              speaker_id: "char_linxia"
+              content: "账本？"`;
+
+    const novelInput = document.querySelector("#novelInput");
+    const yamlOutput = document.querySelector("#yamlOutput");
+    const statusBox = document.querySelector("#statusBox");
+    const generateBtn = document.querySelector("#generateBtn");
+    const clearBtn = document.querySelector("#clearBtn");
+    const scriptType = document.querySelector("#scriptType");
+    const styleType = document.querySelector("#styleType");
+
+    novelInput.value = sampleNovel;
+
+    generateBtn.addEventListener("click", () => {
+      const chapters = (novelInput.value.match(/第[一二三四五六七八九十\d]+章/g) || []).length;
+      statusBox.textContent = `已生成 ${scriptType.value} / ${styleType.value} YAML。检测到 ${chapters} 个章节。`;
+      yamlOutput.textContent = sampleYaml;
+    });
+
+    clearBtn.addEventListener("click", () => {
+      yamlOutput.textContent = "点击“生成剧本 YAML”后，这里会显示结构化剧本。";
+      statusBox.textContent = "输出已清空。";
+    });
+  </script>
+</body>
+</html>
