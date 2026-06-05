@@ -240,10 +240,12 @@
       </div>
 
       <button id="generateBtn">生成剧本 YAML</button>
+      <button class="secondary" id="copyPromptBtn">复制 AI 提示词</button>
+      <button class="secondary" id="downloadBtn">下载 YAML</button>
       <button class="secondary" id="clearBtn">清空输出</button>
 
       <div class="status" id="statusBox">等待生成。当前版本用于比赛原型演示，点击后会输出标准 YAML 样例。</div>
-      <p class="hint">后续接入大模型 API 后，这个按钮就可以把左侧小说实时转换为右侧 YAML。</p>
+      <p class="hint">复制提示词后，可粘贴到 ChatGPT、Kimi、豆包或通义千问生成真实 YAML，再把结果保存为文件。</p>
     </aside>
 
     <section>
@@ -474,16 +476,95 @@ script:
     const yamlOutput = document.querySelector("#yamlOutput");
     const statusBox = document.querySelector("#statusBox");
     const generateBtn = document.querySelector("#generateBtn");
+    const copyPromptBtn = document.querySelector("#copyPromptBtn");
+    const downloadBtn = document.querySelector("#downloadBtn");
     const clearBtn = document.querySelector("#clearBtn");
     const scriptType = document.querySelector("#scriptType");
     const styleType = document.querySelector("#styleType");
 
     novelInput.value = sampleNovel;
 
+    function buildPrompt() {
+      return `你是一名专业编剧和结构化数据设计助手。请把下面的小说文本转换为结构化 YAML 剧本初稿。
+
+要求：
+1. 必须输出合法 YAML，不要输出 Markdown 代码块。
+2. 小说至少按 3 个章节理解，保留每场戏的 source_chapter。
+3. 剧本类型：${scriptType.value}
+4. 叙事风格：${styleType.value}
+5. YAML 顶层字段必须包含 schema_version、project、characters、locations、script。
+6. characters 中每个人物需要包含 id、name、role、description、goal。
+7. locations 中每个地点需要包含 id、name、type、description。
+8. script.acts 下按幕组织 scenes。
+9. 每个 scene 需要包含 scene_id、source_chapter、location_id、time、characters、summary、beats、screenplay。
+10. screenplay 中每一项使用 type 区分 action、dialogue、sound、prop、narration；当 type 为 dialogue 时必须包含 speaker_id。
+11. 请尽量把小说叙述改成可拍摄、可表演、可继续编辑的剧本内容。
+
+YAML 结构参考：
+schema_version: "1.0"
+project:
+  title: ""
+  source_type: "novel"
+  target_format: "screenplay"
+  genre: []
+  logline: ""
+characters: []
+locations: []
+script:
+  acts: []
+
+小说文本：
+${novelInput.value}`;
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text);
+      }
+
+      const helper = document.createElement("textarea");
+      helper.value = text;
+      helper.setAttribute("readonly", "");
+      helper.style.position = "fixed";
+      helper.style.left = "-9999px";
+      document.body.appendChild(helper);
+      helper.select();
+      document.execCommand("copy");
+      document.body.removeChild(helper);
+      return Promise.resolve();
+    }
+
     generateBtn.addEventListener("click", () => {
       const chapters = (novelInput.value.match(/第[一二三四五六七八九十\d]+章/g) || []).length;
       statusBox.textContent = `已生成 ${scriptType.value} / ${styleType.value} YAML。检测到 ${chapters} 个章节。`;
       yamlOutput.textContent = sampleYaml;
+    });
+
+    copyPromptBtn.addEventListener("click", () => {
+      copyText(buildPrompt()).then(() => {
+        statusBox.textContent = "AI 提示词已复制。现在可以粘贴到 ChatGPT、Kimi、豆包或通义千问生成真实 YAML。";
+      }).catch(() => {
+        statusBox.textContent = "复制失败，请手动复制左侧小说并参考 README 中的提示词规则。";
+      });
+    });
+
+    downloadBtn.addEventListener("click", () => {
+      const content = yamlOutput.textContent.trim();
+      if (!content || content.startsWith("点击")) {
+        statusBox.textContent = "请先生成或粘贴 YAML 内容，再下载文件。";
+        return;
+      }
+
+      const blob = new Blob([content], { type: "text/yaml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "screenplay.yaml";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      statusBox.textContent = "YAML 文件已开始下载。";
     });
 
     clearBtn.addEventListener("click", () => {
